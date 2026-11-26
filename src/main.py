@@ -97,22 +97,42 @@ def run_pipeline(
 
 
 async def run_apify_actor() -> None:
-    """Run inside Apify Cloud using official Apify SDK & persistent named Key-Value Store."""
+    """Run inside Apify Cloud using official Apify SDK (safe under LIMITED_PERMISSIONS)."""
     from apify import Actor
 
     async with Actor:
         cfg = await Actor.get_input() or {}
-        store_name = cfg.get("stateStoreName") or "ats-diff-state"
-        store = await Actor.open_key_value_store(name=store_name)
-        prev_state = await store.get_value("SNAPSHOT_STATE") or {}
+        store_name = (cfg.get("stateStoreName") or "").strip()
+        prev_state: Dict[str, Any] = {}
+        named_store = None
+
+        # Named Key-Value Stores require Full Permissions; fall back cleanly under LIMITED_PERMISSIONS
+        if store_name:
+            try:
+                named_store = await Actor.open_key_value_store(name=store_name)
+                prev_state = await named_store.get_value("SNAPSHOT_STATE") or {}
+            except Exception as exc:
+                Actor.log.info(
+                    f"Named store '{store_name}' unavailable under current permissions ({type(exc).__name__}); "
+                    "running clean snapshot mode."
+                )
+                named_store = None
 
         rows, next_state, summaries = run_pipeline(cfg, prev_state)
-        await store.set_value("SNAPSHOT_STATE", next_state)
-        await store.set_value("COMPANY_SUMMARIES", summaries)
 
-        if rows:
-            await Actor.push_data(rows)
-        Actor.log.info(f"Completed: {len(summaries)} boards, {len(rows)} output job records.")
+        if named_store is not None:
+            try:
+                await named_store.set_value("SNAPSHOT_STATE", next_state)
+            except Exception as exc:
+                Actor.log.warning(f"Could not save snapshot state: {exc}")
+
+        await Actor.set_value("COMPANY_SUMMARIES", summaries)
+
+        # Push dataset records in safe batches
+        for i in range(0, len(rows), 100):
+            await Actor.push_data(rows[i : i + 100])
+
+        Actor.log.info(f"Completed cleanly: {len(summaries)} boards, {len(rows)} job records pushed.")
 
 
 def run_local(input_path: Path) -> None:

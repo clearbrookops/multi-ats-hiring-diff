@@ -1,0 +1,12 @@
+{
+  "actorSpecification": 1,
+  "name": "multi-ats-hiring-tech-stack-diff",
+  "title": "Multi-ATS Hiring & Tech-Stack Diff Monitor (Greenhouse, Lever, Ashby)",
+  "description": "Track live job boards across Greenhouse, Lever, and Ashby. Automatically detect NEW, REPOSTED, and REMOVED roles, extract 30+ tech-stack signals, and filter ghost/evergreen or no-agency listings.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "python-start"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}

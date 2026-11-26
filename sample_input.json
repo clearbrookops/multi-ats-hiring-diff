@@ -1,0 +1,16 @@
+{
+  "targets": [
+    { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
+    { "ats": "ashby", "slug": "linear", "name": "Linear" },
+    { "ats": "lever", "slug": "turvo", "name": "Turvo" }
+  ],
+  "keywords": [],
+  "stackFilter": [],
+  "onlyChanges": false,
+  "includeRemoved": true,
+  "excludeEvergreen": true,
+  "excludeNoAgency": false,
+  "excludeClearance": false,
+  "maxJobsPerCompany": 100,
+  "requestDelaySec": 0.25
+}

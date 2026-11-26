@@ -1,0 +1,158 @@
+"""Apify Actor + Local CLI entrypoint for Multi-ATS Hiring & Tech-Stack Diff Monitor."""
+
+import argparse
+import asyncio
+import datetime as dt
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from src.analyzer import diff_company_jobs
+from src.fetchers import fetch_board, parse_target
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCAL_DIR = ROOT / "local_storage"
+
+
+def filter_records(records: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Apply user-configured keyword, tech-stack, quality-gate, and diff filters."""
+    keywords = [k.strip().lower() for k in (cfg.get("keywords") or []) if str(k).strip()]
+    stack_req = {s.strip().lower() for s in (cfg.get("stackFilter") or []) if str(s).strip()}
+    only_changes = bool(cfg.get("onlyChanges", False))
+    include_removed = bool(cfg.get("includeRemoved", True))
+    excl_evergreen = bool(cfg.get("excludeEvergreen", False))
+    excl_no_agency = bool(cfg.get("excludeNoAgency", False))
+    excl_clearance = bool(cfg.get("excludeClearance", False))
+
+    out = []
+    for r in records:
+        ctype = r.get("changeType", "NEW")
+        if ctype == "REMOVED" and not include_removed:
+            continue
+        if only_changes and ctype not in ("NEW", "REPOSTED", "REMOVED"):
+            continue
+        if excl_evergreen and r.get("evergreen"):
+            continue
+        if excl_no_agency and r.get("noAgency"):
+            continue
+        if excl_clearance and r.get("clearanceRequired"):
+            continue
+
+        if keywords:
+            hay = f"{r.get('title', '')} {r.get('department', '')} {r.get('descriptionSnippet', '')}".lower()
+            if not any(kw in hay for kw in keywords):
+                continue
+
+        if stack_req:
+            job_stack = {t.lower() for t in (r.get("techStack") or [])}
+            if not (job_stack & stack_req):
+                continue
+
+        # Strip internal tracking keys before exporting clean dataset rows
+        clean = {k: v for k, v in r.items() if k not in ("normKey", "contentHash", "firstGoneAt")}
+        out.append(clean)
+    return out
+
+
+def run_pipeline(
+    cfg: Dict[str, Any], prev_state: Dict[str, Any], today: dt.date | None = None
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any], List[Dict[str, Any]]]:
+    """Execute board fetch + diff + filter synchronously; returns (dataset_rows, new_state, summaries)."""
+    today = today or dt.date.today()
+    raw_targets = cfg.get("targets") or []
+    delay = float(cfg.get("requestDelaySec", 0.3))
+    max_jobs = int(cfg.get("maxJobsPerCompany", 500))
+
+    new_state = dict(prev_state or {})
+    all_records: List[Dict[str, Any]] = []
+    summaries: List[Dict[str, Any]] = []
+
+    for entry in raw_targets:
+        t = parse_target(entry)
+        if not t:
+            continue
+        ckey = f"{t['ats']}:{t['slug']}"
+        try:
+            fetched = fetch_board(t["ats"], t["slug"])[:max_jobs]
+            recs, updated_co_state, summary = diff_company_jobs(
+                ckey, t["ats"], t["slug"], t["name"], fetched, new_state.get(ckey, {}), today
+            )
+            new_state[ckey] = updated_co_state
+            all_records.extend(recs)
+            summaries.append(summary)
+        except Exception as exc:
+            summaries.append({
+                "company": t["name"],
+                "ats": t["ats"],
+                "slug": t["slug"],
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+        if delay > 0:
+            time.sleep(delay)
+
+    filtered = filter_records(all_records, cfg)
+    return filtered, new_state, summaries
+
+
+async def run_apify_actor() -> None:
+    """Run inside Apify Cloud using official Apify SDK & persistent named Key-Value Store."""
+    from apify import Actor
+
+    async with Actor:
+        cfg = await Actor.get_input() or {}
+        store_name = cfg.get("stateStoreName") or "ats-diff-state"
+        store = await Actor.open_key_value_store(name=store_name)
+        prev_state = await store.get_value("SNAPSHOT_STATE") or {}
+
+        rows, next_state, summaries = run_pipeline(cfg, prev_state)
+        await store.set_value("SNAPSHOT_STATE", next_state)
+        await store.set_value("COMPANY_SUMMARIES", summaries)
+
+        if rows:
+            await Actor.push_data(rows)
+        Actor.log.info(f"Completed: {len(summaries)} boards, {len(rows)} output job records.")
+
+
+def run_local(input_path: Path) -> None:
+    """Run 100% locally offline at ₹0 cost using local_storage/ JSON persistence."""
+    cfg = json.loads(input_path.read_text(encoding="utf-8"))
+    LOCAL_DIR.mkdir(parents=True, exist_ok=True)
+    state_file = LOCAL_DIR / "state.json"
+    dataset_file = LOCAL_DIR / "dataset.json"
+    summary_file = LOCAL_DIR / "summaries.json"
+
+    prev_state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    rows, next_state, summaries = run_pipeline(cfg, prev_state)
+
+    state_file.write_text(json.dumps(next_state, indent=2), encoding="utf-8")
+    dataset_file.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+    summary_file.write_text(json.dumps(summaries, indent=2), encoding="utf-8")
+
+    print("=== MULTI-ATS DIFF RUN SUMMARY ===")
+    for s in summaries:
+        if "error" in s:
+            print(f"  FAIL {s['ats']:10} {s['slug']:18} | {s['error']}")
+        else:
+            top = ", ".join(f"{k}:{v}" for k, v in list(s["topTechStack"].items())[:4])
+            print(
+                f"  OK   {s['ats']:10} {s['slug']:18} | live={s['liveJobs']:3} "
+                f"new={s['newJobs']:3} repost={s['repostedJobs']} rem={s['removedJobs']} | {top}"
+            )
+    print(f"Exported {len(rows)} job records -> {dataset_file}")
+
+
+def main() -> None:
+    if os.environ.get("APIFY_IS_AT_HOME") == "1":
+        asyncio.run(run_apify_actor())
+        return
+
+    ap = argparse.ArgumentParser(description="Multi-ATS Hiring & Tech-Stack Diff Monitor (Local)")
+    ap.add_argument("--input", type=Path, default=ROOT / "sample_input.json")
+    args = ap.parse_args()
+    run_local(args.input)
+
+
+if __name__ == "__main__":
+    main()

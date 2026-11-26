@@ -1,0 +1,84 @@
+{
+  "title": "Multi-ATS Hiring & Tech-Stack Diff Monitor Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "targets": {
+      "title": "Target Companies (ATS Boards)",
+      "type": "array",
+      "description": "List of companies as 'ats:slug' strings (e.g. 'ashby:linear') or objects {ats, slug, name}. Supported ATS: greenhouse, lever, ashby.",
+      "editor": "json",
+      "default": [
+        { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
+        { "ats": "ashby", "slug": "linear", "name": "Linear" },
+        { "ats": "lever", "slug": "turvo", "name": "Turvo" }
+      ]
+    },
+    "keywords": {
+      "title": "Keyword Filter (Optional)",
+      "type": "array",
+      "description": "Keep only jobs matching any of these keywords in title, department, or description.",
+      "editor": "stringList",
+      "default": []
+    },
+    "stackFilter": {
+      "title": "Tech Stack Filter (Optional)",
+      "type": "array",
+      "description": "Keep only jobs requiring at least one of these technologies (e.g. Python, Snowflake, LLM/GenAI, Kubernetes).",
+      "editor": "stringList",
+      "default": []
+    },
+    "onlyChanges": {
+      "title": "Output Changes Only (Diff Mode)",
+      "type": "boolean",
+      "description": "If enabled, emit only NEW, REPOSTED, and REMOVED roles compared against the last run's saved snapshot.",
+      "default": false
+    },
+    "includeRemoved": {
+      "title": "Include Removed Jobs",
+      "type": "boolean",
+      "description": "Include jobs that disappeared since the previous snapshot with changeType='REMOVED'.",
+      "default": true
+    },
+    "excludeEvergreen": {
+      "title": "Exclude Evergreen / Ghost Jobs",
+      "type": "boolean",
+      "description": "Filter out 'General Application', talent pool, and multi-hub evergreen listings.",
+      "default": true
+    },
+    "excludeNoAgency": {
+      "title": "Exclude 'No Agency' Roles",
+      "type": "boolean",
+      "description": "Filter out job descriptions containing explicit 'no third-party recruiters/agencies' clauses.",
+      "default": false
+    },
+    "excludeClearance": {
+      "title": "Exclude Security Clearance Roles",
+      "type": "boolean",
+      "description": "Filter out ITAR / TS-SCI / Top Secret clearance requirements.",
+      "default": false
+    },
+    "stateStoreName": {
+      "title": "Snapshot Key-Value Store Name",
+      "type": "string",
+      "description": "Named Apify Key-Value Store used to persist snapshots across scheduled runs for diffing.",
+      "editor": "textfield",
+      "default": "ats-diff-state"
+    },
+    "maxJobsPerCompany": {
+      "title": "Max Jobs Per Company",
+      "type": "integer",
+      "description": "Cap records processed per board.",
+      "default": 500,
+      "minimum": 1,
+      "maximum": 2000
+    },
+    "requestDelaySec": {
+      "title": "Delay Between Requests (sec)",
+      "type": "number",
+      "description": "Polite delay between public ATS API requests.",
+      "default": 0.25
+    }
+  },
+  "required": ["targets"]
+}

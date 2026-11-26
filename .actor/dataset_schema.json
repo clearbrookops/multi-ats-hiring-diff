@@ -1,0 +1,42 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "overview": {
+      "title": "Jobs & Tech-Stack Diff Overview",
+      "transformation": {
+        "fields": [
+          "company",
+          "ats",
+          "changeType",
+          "title",
+          "location",
+          "department",
+          "daysOpen",
+          "techStack",
+          "compensation",
+          "evergreen",
+          "noAgency",
+          "url"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "company": { "label": "Company", "format": "text" },
+          "ats": { "label": "ATS", "format": "text" },
+          "changeType": { "label": "Change", "format": "text" },
+          "title": { "label": "Job Title", "format": "text" },
+          "location": { "label": "Location", "format": "text" },
+          "department": { "label": "Department", "format": "text" },
+          "daysOpen": { "label": "Days Open", "format": "number" },
+          "techStack": { "label": "Tech Stack", "format": "array" },
+          "compensation": { "label": "Comp", "format": "text" },
+          "evergreen": { "label": "Evergreen", "format": "boolean" },
+          "noAgency": { "label": "No Agency", "format": "boolean" },
+          "url": { "label": "Job URL", "format": "link" }
+        }
+      }
+    }
+  }
+}

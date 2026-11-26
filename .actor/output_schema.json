@@ -1,0 +1,16 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Multi-ATS Hiring & Tech-Stack Diff Output",
+  "properties": {
+    "jobs": {
+      "type": "string",
+      "title": "Extracted Jobs & Tech-Stack Dataset",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "companySummaries": {
+      "type": "string",
+      "title": "Per-Company Tech-Stack & Diff Summary (JSON)",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/COMPANY_SUMMARIES"
+    }
+  }
+}

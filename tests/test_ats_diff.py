@@ -112,3 +112,20 @@ def test_record_filtering():
     assert len(filtered) == 1
     assert filtered[0]["title"] == "ML Engineer"
     assert "contentHash" not in filtered[0]
+
+
+def test_empty_input_falls_back_to_default_targets(monkeypatch):
+    from src import main as ats_main
+
+    seen = []
+
+    def fake_fetch(ats, slug):
+        seen.append((ats, slug))
+        return [_sample_job(f"{ats}-{slug}-1", "Platform Engineer", "Python, AWS")]
+
+    monkeypatch.setattr(ats_main, "fetch_board", fake_fetch)
+    rows, _, summaries = ats_main.run_pipeline({}, {})
+
+    assert seen == [("greenhouse", "discord"), ("ashby", "linear"), ("lever", "turvo")]
+    assert len(summaries) == 3
+    assert len(rows) == 3

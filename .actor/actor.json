@@ -1,9 +1,11 @@
 {
   "actorSpecification": 1,
   "name": "multi-ats-hiring-tech-stack-diff",
-  "title": "Multi-ATS Hiring & Tech-Stack Diff Monitor (Greenhouse, Lever, Ashby)",
-  "description": "Track live job boards across Greenhouse, Lever, and Ashby. Automatically detect NEW, REPOSTED, and REMOVED roles, extract 30+ tech-stack signals, and filter ghost/evergreen or no-agency listings.",
+  "title": "Greenhouse, Lever & Ashby Jobs Scraper & Tech-Stack Diff",
+  "description": "Scrape live job boards from Greenhouse, Lever, and Ashby via direct JSON APIs. Automatically extract 30+ tech-stack tags, detect NEW/REPOSTED/REMOVED hiring diffs, and filter ghost, evergreen, or no-agency jobs. Fast, zero proxies, ready for n8n, Clay, Make, and AI agents (MCP).",
   "version": "1.0",
+  "minMemoryMbytes": 128,
+  "maxMemoryMbytes": 512,
   "meta": {
     "templateId": "python-start"
   },

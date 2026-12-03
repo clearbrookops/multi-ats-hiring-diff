@@ -15,6 +15,12 @@ from src.fetchers import fetch_board, parse_target
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL_DIR = ROOT / "local_storage"
 
+DEFAULT_TARGETS: List[Dict[str, str]] = [
+    {"ats": "greenhouse", "slug": "discord", "name": "Discord"},
+    {"ats": "ashby", "slug": "linear", "name": "Linear"},
+    {"ats": "lever", "slug": "turvo", "name": "Turvo"},
+]
+
 
 def filter_records(records: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Apply user-configured keyword, tech-stack, quality-gate, and diff filters."""
@@ -61,7 +67,7 @@ def run_pipeline(
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any], List[Dict[str, Any]]]:
     """Execute board fetch + diff + filter synchronously; returns (dataset_rows, new_state, summaries)."""
     today = today or dt.date.today()
-    raw_targets = cfg.get("targets") or []
+    raw_targets = cfg.get("targets") or DEFAULT_TARGETS
     delay = float(cfg.get("requestDelaySec", 0.3))
     max_jobs = int(cfg.get("maxJobsPerCompany", 500))
 

@@ -129,3 +129,51 @@ def test_empty_input_falls_back_to_default_targets(monkeypatch):
     assert seen == [("greenhouse", "discord"), ("ashby", "linear"), ("lever", "turvo")]
     assert len(summaries) == 3
     assert len(rows) == 3
+
+
+def test_parse_target_full_urls():
+    assert parse_target("https://boards.greenhouse.io/discord") == {
+        "ats": "greenhouse",
+        "slug": "discord",
+        "name": "Discord",
+    }
+    assert parse_target("https://job-boards.greenhouse.io/stripe") == {
+        "ats": "greenhouse",
+        "slug": "stripe",
+        "name": "Stripe",
+    }
+    assert parse_target("https://jobs.lever.co/turvo") == {
+        "ats": "lever",
+        "slug": "turvo",
+        "name": "Turvo",
+    }
+    assert parse_target("https://jobs.ashbyhq.com/linear") == {
+        "ats": "ashby",
+        "slug": "linear",
+        "name": "Linear",
+    }
+    assert parse_target(123) is None
+    assert parse_target({}) is None
+
+
+def test_mangled_targets_fall_back_to_default_targets(monkeypatch):
+    from src import main as ats_main
+
+    for mangled in ([2, 1, 3], ["2", "1", "3"]):
+        seen = []
+
+        def fake_fetch(ats, slug):
+            seen.append((ats, slug))
+            return [_sample_job(f"{ats}-{slug}-1", "Platform Engineer", "Python, AWS")]
+
+        monkeypatch.setattr(ats_main, "fetch_board", fake_fetch)
+        rows, _, summaries = ats_main.run_pipeline({"targets": mangled}, {})
+
+        assert seen == [("greenhouse", "discord"), ("ashby", "linear"), ("lever", "turvo")]
+        assert len(summaries) == 3
+        assert len(rows) == 3
+
+    parsed, skipped, used_defaults = ats_main.resolve_targets('["ashby:linear", "bad"]')
+    assert parsed == [{"ats": "ashby", "slug": "linear", "name": "Linear"}]
+    assert skipped == 1
+    assert used_defaults is False

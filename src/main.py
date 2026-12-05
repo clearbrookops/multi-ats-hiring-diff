@@ -5,6 +5,7 @@ import asyncio
 import datetime as dt
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -62,12 +63,57 @@ def filter_records(records: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[D
     return out
 
 
+def resolve_targets(raw_targets: Any) -> Tuple[List[Dict[str, str]], int, bool]:
+    """Normalize, parse, and deduplicate ATS targets; fall back to defaults if none valid."""
+    if raw_targets is None:
+        items: List[Any] = []
+    elif isinstance(raw_targets, str):
+        stripped = raw_targets.strip()
+        if not stripped:
+            items = []
+        else:
+            try:
+                loaded = json.loads(stripped)
+                if isinstance(loaded, list):
+                    items = loaded
+                elif isinstance(loaded, dict):
+                    items = [loaded]
+                else:
+                    items = [loaded]
+            except json.JSONDecodeError:
+                items = [part.strip() for part in re.split(r"[\n,]+", stripped) if part.strip()]
+    elif isinstance(raw_targets, dict):
+        items = [raw_targets]
+    elif isinstance(raw_targets, (list, tuple)):
+        items = list(raw_targets)
+    else:
+        items = [raw_targets]
+
+    parsed: List[Dict[str, str]] = []
+    seen = set()
+    skipped = 0
+    for entry in items:
+        t = parse_target(entry)
+        if not t:
+            skipped += 1
+            continue
+        ckey = (t["ats"], t["slug"].lower())
+        if ckey not in seen:
+            seen.add(ckey)
+            parsed.append(t)
+
+    if not parsed:
+        defaults = [t for d in DEFAULT_TARGETS if (t := parse_target(d)) is not None]
+        return defaults, skipped, True
+    return parsed, skipped, False
+
+
 def run_pipeline(
     cfg: Dict[str, Any], prev_state: Dict[str, Any], today: dt.date | None = None
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any], List[Dict[str, Any]]]:
     """Execute board fetch + diff + filter synchronously; returns (dataset_rows, new_state, summaries)."""
     today = today or dt.date.today()
-    raw_targets = cfg.get("targets") or DEFAULT_TARGETS
+    parsed_targets, _, _ = resolve_targets(cfg.get("targets"))
     delay = float(cfg.get("requestDelaySec", 0.3))
     max_jobs = int(cfg.get("maxJobsPerCompany", 500))
 
@@ -75,10 +121,7 @@ def run_pipeline(
     all_records: List[Dict[str, Any]] = []
     summaries: List[Dict[str, Any]] = []
 
-    for entry in raw_targets:
-        t = parse_target(entry)
-        if not t:
-            continue
+    for t in parsed_targets:
         ckey = f"{t['ats']}:{t['slug']}"
         try:
             fetched = fetch_board(t["ats"], t["slug"])[:max_jobs]
@@ -108,6 +151,17 @@ async def run_apify_actor() -> None:
 
     async with Actor:
         cfg = await Actor.get_input() or {}
+        parsed_targets, skipped_targets, used_defaults = resolve_targets(cfg.get("targets"))
+        if used_defaults and cfg.get("targets"):
+            Actor.log.warning(
+                f"No valid ATS targets found in input ({skipped_targets} invalid entries skipped); "
+                "falling back to default demo boards: discord, linear, turvo."
+            )
+        elif skipped_targets > 0:
+            Actor.log.warning(
+                f"Skipped {skipped_targets} invalid target entries; running {len(parsed_targets)} valid ATS boards."
+            )
+
         store_name = (cfg.get("stateStoreName") or "").strip()
         prev_state: Dict[str, Any] = {}
         named_store = None

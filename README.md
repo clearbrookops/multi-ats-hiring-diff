@@ -24,9 +24,9 @@ Built by **[Clearbrook Ops](https://clearbrookops.com/tools.html)** for **B2B GT
 ```json
 {
   "targets": [
-    { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
-    { "ats": "ashby", "slug": "linear", "name": "Linear" },
-    { "ats": "lever", "slug": "turvo", "name": "Turvo" }
+    "greenhouse:discord",
+    "ashby:linear",
+    "lever:turvo"
   ],
   "keywords": [],
   "stackFilter": ["Python", "LLM/GenAI"],
@@ -38,7 +38,7 @@ Built by **[Clearbrook Ops](https://clearbrookops.com/tools.html)** for **B2B GT
 }
 ```
 
-> **Tip:** You can also pass shorthand strings like `"greenhouse:stripe"`, `"ashby:linear"`, or `"lever:turvo"` inside `targets`.
+> **Tip:** Pass shorthand strings (`"greenhouse:discord"`, `"ashby:linear"`, `"lever:turvo"`), full career board URLs (`"https://boards.greenhouse.io/discord"`, `"https://jobs.lever.co/turvo"`, `"https://jobs.ashbyhq.com/linear"`), or `{ "ats", "slug", "name" }` objects via API.
 
 ---
 

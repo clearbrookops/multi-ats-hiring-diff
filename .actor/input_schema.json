@@ -6,19 +6,19 @@
     "targets": {
       "title": "Target Companies (ATS Boards)",
       "type": "array",
-      "description": "List of companies as 'ats:slug' strings (e.g. 'ashby:linear') or objects {ats, slug, name}. Supported ATS: greenhouse, lever, ashby.",
-      "editor": "json",
+      "description": "List of companies as 'ats:slug' (e.g. 'greenhouse:discord', 'ashby:linear', 'lever:turvo') or full Greenhouse/Lever/Ashby career board URLs. Defaults to Discord, Linear, and Turvo if omitted.",
+      "editor": "stringList",
       "sectionCaption": "Target Career Boards",
       "sectionDescription": "Add Greenhouse, Lever, or Ashby company slugs. Defaults to Discord, Linear, and Turvo if omitted.",
       "default": [
-        { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
-        { "ats": "ashby", "slug": "linear", "name": "Linear" },
-        { "ats": "lever", "slug": "turvo", "name": "Turvo" }
+        "greenhouse:discord",
+        "ashby:linear",
+        "lever:turvo"
       ],
       "prefill": [
-        { "ats": "greenhouse", "slug": "discord", "name": "Discord" },
-        { "ats": "ashby", "slug": "linear", "name": "Linear" },
-        { "ats": "lever", "slug": "turvo", "name": "Turvo" }
+        "greenhouse:discord",
+        "ashby:linear",
+        "lever:turvo"
       ]
     },
     "keywords": {

@@ -3,6 +3,7 @@
 import datetime as dt
 import time
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 import requests
 from src.analyzer import strip_html
 
@@ -27,17 +28,47 @@ def _get_json_retry(url: str, timeout: int = 30, retries: int = 2) -> Any:
 
 
 def parse_target(entry: Any) -> Optional[Dict[str, str]]:
-    """Accept either 'greenhouse:stripe' string or {'ats': 'greenhouse', 'slug': 'stripe'} dict."""
+    """Accept 'ats:slug', full Greenhouse/Lever/Ashby URL, or {'ats', 'slug', 'name'} dict."""
     if isinstance(entry, str):
-        parts = entry.strip().split(":", 1)
-        if len(parts) != 2:
+        raw = entry.strip()
+        if not raw:
             return None
-        ats, slug = parts[0].strip().lower(), parts[1].strip()
-        name = slug.replace("-", " ").title()
+        if raw.startswith(("http://", "https://")):
+            parsed = urlparse(raw)
+            host = parsed.netloc.lower().split(":", 1)[0]
+            segs = [s for s in parsed.path.split("/") if s]
+            ats = ""
+            slug = ""
+            if host in ("boards.greenhouse.io", "job-boards.greenhouse.io") and segs:
+                ats, slug = "greenhouse", segs[0]
+            elif host == "boards-api.greenhouse.io" and len(segs) >= 3 and segs[0] == "v1" and segs[1] == "boards":
+                ats, slug = "greenhouse", segs[2]
+            elif host == "jobs.lever.co" and segs:
+                ats, slug = "lever", segs[0]
+            elif host == "api.lever.co" and len(segs) >= 3 and segs[0] == "v0" and segs[1] == "postings":
+                ats, slug = "lever", segs[2]
+            elif host == "jobs.ashbyhq.com" and segs:
+                ats, slug = "ashby", segs[0]
+            elif host == "api.ashbyhq.com" and len(segs) >= 3 and segs[0] == "posting-api" and segs[1] == "job-board":
+                ats, slug = "ashby", segs[2]
+            else:
+                return None
+            name = slug.replace("-", " ").title()
+        else:
+            parts = raw.split(":", 1)
+            if len(parts) != 2:
+                return None
+            ats, slug = parts[0].strip().lower(), parts[1].strip()
+            name = slug.replace("-", " ").title()
     elif isinstance(entry, dict):
-        ats = (entry.get("ats") or "").strip().lower()
-        slug = (entry.get("slug") or "").strip()
-        name = (entry.get("name") or slug.replace("-", " ").title()).strip()
+        raw_ats = entry.get("ats")
+        raw_slug = entry.get("slug")
+        raw_name = entry.get("name")
+        if not isinstance(raw_ats, str) or not isinstance(raw_slug, str):
+            return None
+        ats = raw_ats.strip().lower()
+        slug = raw_slug.strip()
+        name = (raw_name if isinstance(raw_name, str) and raw_name.strip() else slug.replace("-", " ").title()).strip()
     else:
         return None
 
